@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field-signal early warning</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #1b1b19; --text: #3b3a36; --muted: #6d6b65; --faint: #9a978f;
+  --line: #e3e0d8; --soft: #f1efe9; --bg: #faf9f6; --card: #ffffff;
+  --accent: #0e6b5b; --accent-soft: #e3f0ec; --hit: #f5e6bf;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 "IBM Plex Sans", system-ui, -apple-system, sans-serif; }
+.mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 32px; }
+header.bar { border-bottom: 1px solid var(--line); background: var(--card); }
+header.bar .wrap { display: flex; align-items: center; justify-content: space-between; height: 52px; }
+header.bar .name { font-weight: 600; color: var(--ink); }
+header.bar nav a { color: var(--muted); margin-left: 22px; font-size: 14px; }
+header.bar nav a:hover { color: var(--ink); text-decoration: none; }
+section { padding: 52px 0 44px; border-bottom: 1px solid var(--line); }
+section:last-of-type { border-bottom: 0; }
+h1 { font-size: 34px; line-height: 1.2; font-weight: 600; color: var(--ink); margin: 0 0 14px; letter-spacing: -0.01em; max-width: 800px; }
+h2 { font-size: 22px; line-height: 1.3; font-weight: 600; color: var(--ink); margin: 0 0 6px; }
+h3 { font-size: 15px; font-weight: 600; color: var(--ink); margin: 0 0 4px; }
+.lede { font-size: 17px; color: var(--text); max-width: 760px; margin: 0; }
+.sub { color: var(--muted); max-width: 780px; margin: 0 0 24px; }
+.small { font-size: 13px; color: var(--muted); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.stats { display: flex; gap: 0; margin-top: 30px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.stat { flex: 1; padding: 18px 22px; border-left: 1px solid var(--line); }
+.stat:first-child { border-left: 0; }
+.stat .v { font-size: 28px; font-weight: 600; color: var(--ink); line-height: 1.1; }
+.stat .l { font-size: 14px; color: var(--muted); margin-top: 4px; }
+.evidence { margin-top: 22px; font-size: 14px; color: var(--muted); max-width: 900px; }
+.trap { padding: 18px 18px 16px; }
+.trap p { margin: 8px 0 0; font-size: 14px; }
+.count-row { display: flex; gap: 16px; margin-top: 10px; font-size: 14px; }
+.count-row b { color: var(--ink); font-weight: 600; }
+.count-row .good b { color: var(--accent); }
+.note { padding: 20px 22px; font-size: 15px; line-height: 1.75; color: var(--ink); }
+mark { background: var(--hit); color: var(--ink); padding: 1px 3px; border-radius: 3px; }
+mark sup { font-size: 11px; color: var(--muted); margin-left: 2px; font-family: "IBM Plex Mono", monospace; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+td { padding: 10px 12px; border-bottom: 1px solid var(--soft); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td .ci { display: block; font-size: 12px; color: var(--faint); }
+tr.us td { background: #f6faf8; }
+tr.us td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.tag { display: inline-block; font-size: 12px; padding: 1px 7px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.tag.planted { border-color: #b9d8cf; color: var(--accent); background: var(--accent-soft); }
+.strip { padding: 14px 16px 10px; }
+.strip-row { display: flex; align-items: flex-end; gap: 2px; height: 46px; }
+.strip-row .b { flex: 1; background: #d8d5cc; border-radius: 2px 2px 0 0; cursor: pointer; min-height: 2px; }
+.strip-row.eng .b { background: var(--accent); }
+.strip-row .b.sel { outline: 2px solid var(--ink); outline-offset: 1px; }
+.strip-row .b.zero { background: #ece9e2; }
+.strip-lab { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin: 4px 0 8px; }
+.weekbar { display: flex; align-items: center; gap: 10px; margin: 18px 0 14px; }
+.btn { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.btn:hover { border-color: #c9c5bb; }
+.btn:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+select { font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; background: var(--card); color: var(--ink); }
+.cols { display: grid; grid-template-columns: 330px 1fr; gap: 22px; align-items: start; }
+.naive { padding: 16px 18px; }
+.naive ul { list-style: none; padding: 0; margin: 10px 0 0; }
+.naive li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--soft); font-size: 14px; }
+.naive li .why { font-size: 12px; color: var(--faint); }
+.alert { padding: 16px 18px; margin-bottom: 14px; }
+.alert-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.alert-head .t { font-weight: 600; color: var(--ink); font-size: 16px; }
+.alert-body { display: grid; grid-template-columns: 250px 1fr; gap: 18px; margin-top: 10px; }
+.facts { font-size: 14px; color: var(--text); }
+.facts div { display: flex; justify-content: space-between; padding: 2px 0; }
+.facts span:last-child { color: var(--ink); font-variant-numeric: tabular-nums; }
+.quote { font-size: 14px; color: var(--text); border-left: 2px solid var(--line); padding: 2px 0 2px 12px; margin: 0 0 8px; }
+.quote .who { display: block; font-size: 12px; color: var(--faint); margin-top: 2px; }
+.empty { padding: 28px; text-align: center; color: var(--muted); font-size: 14px; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.legend i { display: inline-block; width: 14px; height: 2px; background: var(--ink); vertical-align: middle; margin-right: 5px; }
+.legend i.d { background: none; border-top: 2px dashed #a8a49b; }
+.legend i.band { height: 8px; background: var(--soft); border: 1px solid var(--line); }
+.legend i.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.steps { counter-reset: s; }
+.step { padding: 18px; }
+.step h3::before { counter-increment: s; content: counter(s) ". "; color: var(--faint); }
+.step p { margin: 6px 0 0; font-size: 14px; }
+ul.plain { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
+ul.plain li { margin: 4px 0; }
+footer { padding: 26px 0 44px; font-size: 13px; color: var(--muted); }
+.scroll { max-height: 520px; overflow: auto; }
+</style>
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <span class="name">Field-signal early warning</span>
+  <nav><a href="#problem">Problem</a><a href="#notes">Notes to signals</a><a href="#alerts">Weekly alerts</a><a href="#results">Results</a><a href="#fit">Fit with Donna</a></nav>
+</div></header>
+
+<main>
+<section id="top"><div class="wrap" id="hero"></div></section>
+<section id="problem"><div class="wrap">
+  <h2>Raw mention counts jump for reasons that aren't demand</h2>
+  <p class="sub">Three things that happen in every field team, all planted in the synthetic org. A rule that compares this week with last week fires on each of them.</p>
+  <div class="grid3" id="traps"></div>
+</div></section>
+<section id="notes"><div class="wrap">
+  <h2>Every dictated note becomes counted signal events</h2>
+  <p class="sub">Reps talk, speech-to-text mishears brand names and splits compounds, and notes switch language. The canonicalizer maps each mention to one product, competitor or objection, or abstains.</p>
+  <div class="grid2" id="example"></div>
+  <p class="small" id="f1" style="margin-top:14px"></p>
+</div></section>
+<section id="alerts"><div class="wrap">
+  <h2>One ranked alert list per week, with the notes behind it</h2>
+  <p class="sub">Pick a week of the held-out year. Left: what a week-over-week rule raises. Right: what this engine raises, each with its expected range and the visit notes that drove it. Planted events are marked, so you can see which alerts are real.</p>
+  <div class="card strip" id="strip"></div>
+  <div class="weekbar" id="weekbar"></div>
+  <div class="cols"><div id="naive"></div><div id="engine" class="scroll" style="max-height:560px;padding-right:4px"></div></div>
+</div></section>
+<section id="results"><div class="wrap">
+  <h2>On a held-out year it catches more real events with fewer false alarms</h2>
+  <p class="sub" id="results-sub"></p>
+  <div class="card"><table id="mtable"></table></div>
+  <div class="grid2" style="margin-top:22px">
+    <div><h3>Caught by surge size</h3><p class="small" style="margin:0 0 8px">Planted surges of k standard deviations of a normal week, spread over 2 to 5 weeks (Noufaily et al. 2013 design), 6 per size.</p><div class="card" id="byk" style="padding:14px 16px"></div></div>
+    <div><h3>Entries and rising objections</h3><p class="small" style="margin:0 0 8px">Sustained changes. Delay is weeks from the first planted mention to the first alert.</p><div class="card" id="sustained"></div></div>
+  </div>
+</div></section>
+<section id="parts"><div class="wrap">
+  <h2>What each part does, and what it misses</h2>
+  <p class="sub">Each row switches one part off and re-runs the same year. The misses are listed in full.</p>
+  <div class="grid2">
+    <div class="card"><table id="ablate"></table></div>
+    <div class="card scroll" style="max-height:470px"><table id="misses"></table></div>
+  </div>
+</div></section>
+<section id="fit"><div class="wrap">
+  <h2>How it would plug into Donna</h2>
+  <p class="sub">Donna already writes structured notes into the CRM and resolves entities against product catalogs. This sits after that, once a week.</p>
+  <div class="grid3 steps">
+    <div class="card step"><h3>Read the week's notes</h3><p>Use the entities Donna already resolves, or this canonicalizer, to turn each note into events: account, rep, region, week, signal.</p></div>
+    <div class="card step"><h3>Run the detector</h3><p>One pass over all product, competitor and objection series per region. About 7 seconds for 176 series in pure Python.</p></div>
+    <div class="card step"><h3>Feed the newsletter or a push</h3><p>Hand the ranked alerts with q-values and note excerpts to the weekly newsletter, or push the top ones to the sales manager for that region.</p></div>
+  </div>
+  <h3 style="margin-top:28px">Limits</h3>
+  <ul class="plain" id="limits"></ul>
+</div></section>
+</main>
+<footer><div class="wrap">Unofficial demo built from public information. Not affiliated with or endorsed by Donna. All data is synthetic: fictional bakery-ingredient brands, competitors and accounts. Method after Noufaily A. et al., <a href="https://oro.open.ac.uk/34507">An improved algorithm for outbreak detection in multiple surveillance systems</a>, Statistics in Medicine 32(7), 2013, implemented from the paper's description.</div></footer>
+
+<script>
+const R = /*DATA*/null;
+const M = R.metrics, ME = M.methods;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const pc = (x, d = 0) => (100 * x).toFixed(d) + "%";
+const f2 = x => x == null ? "–" : (+x).toFixed(2);
+const fq = q => q < 0.001 ? "< 0.001" : q.toFixed(3);
+const KIND = { surge: "demand surge", entry: "competitor entry", rise: "rising objection" };
+const LINK = {
+  fi: "https://www.askdonna.com/how-donna-works/field-intelligence",
+  tfn: "https://techfundingnews.com/newion-leads-12m-series-a-in-donna-the-ai-colleague-that-calls-field-sellers-before-every-visit/",
+  eu: "https://tech.eu/2026/12/08/donna-secures-12m-series-a-to-expand-its-ai-powered-field-sales-platform-globally/",
+  pur: "https://www.askdonna.com/testimonial/how-puratos-captures-6x-more-field-sales-insights-with-donna",
+  ool: "https://arxiv.org/abs/2511.02817",
+};
+
+// ---------------------------------------------------------------- hero
+(() => {
+  const e = ME.engine, zm = ME.z_matched, wm = ME.wow_matched;
+  const P = M.replicates_pooled;
+  document.getElementById("hero").innerHTML = `
+    <h1>Know the week demand jumps or a competitor shows up in one region, without the false alarms</h1>
+    <p class="lede">An early-warning engine for Donna's visit notes. It counts every product, competitor and objection per region and week, and raises an alert only when a jump is bigger than headcount, repeat visits or the season can explain, with a q-value and the notes behind it.</p>
+    <div class="stats">
+      <div class="stat"><div class="v">${pc(P.engine_pod[0])}</div><div class="l">of ${P.events} planted events caught in 4 held-out synthetic orgs (95% CI ${pc(P.engine_pod[1])} to ${pc(P.engine_pod[2])}). Best simple rule at the same false-alarm budget: ${pc(Math.max(P.z_matched_pod, P.wow_matched_pod))}</div></div>
+      <div class="stat"><div class="v">${f2(P.engine_fa)}</div><div class="l">false alerts per 1,000 series-weeks (target 2 or fewer). A week-over-week rule: ${ME.wow_default.fa_per_1000.toFixed(0)}</div></div>
+      <div class="stat"><div class="v">${e.median_delay} week</div><div class="l">median delay from the first planted mention to the alert; ${e.trap_total} alerts on the ${M.org.trap_cells.headcount + M.org.trap_cells.repeat_rep + M.org.trap_cells.seasonal} trap series-weeks</div></div>
+    </div>
+    <p class="evidence">Why this matters for Donna: its <a href="${LINK.fi}">field-intelligence page</a> says every quarter Donna reads across thousands of conversations, and its Series A coverage talks about early signals such as a sudden spike in demand for a product (<a href="${LINK.tfn}">Tech Funding News</a>, <a href="${LINK.eu}">Tech.eu</a>). Notes are getting longer (<a href="${LINK.pur}">873 characters on average at Puratos</a>). An LLM summary of thousands of notes can't count reliably (long-context aggregation is hard even for frontier models, <a href="${LINK.ool}">Oolong</a>) and can't say how likely a jump is to be noise.</p>`;
+})();
+
+// ---------------------------------------------------------------- charts
+function line(vals, { w = 300, h = 110, max = null, marks = [], dash = false, color = "#1b1b19", extra = [], vline = null, pad = 6 } = {}) {
+  const all = [vals, ...extra.map(e => e.vals)].flat();
+  const mx = max ?? Math.max(1, ...all) * 1.08;
+  const X = i => pad + i * (w - 2 * pad) / Math.max(1, vals.length - 1);
+  const Y = v => h - pad - (v / mx) * (h - 2 * pad);
+  const path = vs => vs.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("");
+  let s = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" style="display:block">`;
+  s += `<line x1="${pad}" x2="${w - pad}" y1="${h - pad}" y2="${h - pad}" stroke="#e3e0d8"/>`;
+  if (vline != null) s += `<line x1="${X(vline)}" x2="${X(vline)}" y1="4" y2="${h - pad}" stroke="#9a978f" stroke-dasharray="3 3"/>`;
+  for (const e of extra) s += `<path d="${path(e.vals)}" fill="none" stroke="${e.color}" stroke-width="1.6" ${e.dash ? 'stroke-dasharray="4 3"' : ""}/>`;
+  s += `<path d="${path(vals)}" fill="none" stroke="${color}" stroke-width="1.6" ${dash ? 'stroke-dasharray="4 3"' : ""}/>`;
+  for (const m of marks) s += `<circle cx="${X(m)}" cy="${Y(vals[m])}" r="3" fill="none" stroke="#8a867d" stroke-width="1.3"/>`;
+  return s + "</svg>";
+}
+
+function spark(series) {
+  const w = 250, h = 96, pad = 6, n = series.length;
+  const mx = Math.max(1, ...series.map(p => Math.max(p.y, p.hi))) * 1.1;
+  const X = i => pad + i * (w - 2 * pad) / Math.max(1, n - 1);
+  const Y = v => h - pad - (v / mx) * (h - 2 * pad);
+  const band = series.map((p, i) => `${X(i)},${Y(p.hi)}`).join(" ") + ` ${X(n - 1)},${Y(0)} ${X(0)},${Y(0)}`;
+  let s = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="display:block">`;
+  s += `<polygon points="${band}" fill="#f1efe9"/>`;
+  s += `<path d="${series.map((p, i) => `${i ? "L" : "M"}${X(i)},${Y(p.mu)}`).join("")}" fill="none" stroke="#a8a49b" stroke-dasharray="4 3" stroke-width="1.4"/>`;
+  s += `<path d="${series.map((p, i) => `${i ? "L" : "M"}${X(i)},${Y(p.y)}`).join("")}" fill="none" stroke="#1b1b19" stroke-width="1.6"/>`;
+  series.forEach((p, i) => { if (p.alert) s += `<circle cx="${X(i)}" cy="${Y(p.y)}" r="3.6" fill="#0e6b5b"/>`; });
+  return s + "</svg>";
+}
+
+// ---------------------------------------------------------------- traps
+(() => {
+  const T = R.traps, wl = R.week_labels;
+  const hcIdx = wl.indexOf(T.headcount.week), rrIdx = wl.indexOf(T.repeat_rep.week);
+  const counts = t => `<div class="count-row"><span>Week-over-week: <b>${t.wow}</b></span><span>z-score: <b>${t.z}</b></span><span class="good">This engine: <b>${t.engine}</b></span></div>`;
+  const seas = T.seasonal.history.concat(T.seasonal.raw);
+  document.getElementById("traps").innerHTML = `
+    <div class="card trap"><h3>Bavaria doubles its field team</h3>
+      ${line(T.headcount.raw, { vline: hcIdx })}
+      <p>All mentions in Bavaria, held-out year. 15 reps join in ${T.headcount.week}; every series doubles with them. Alerts on Bavaria series in the 14 weeks after:</p>${counts(T.headcount)}</div>
+    <div class="card trap"><h3>One rep logs one bakery five times a week</h3>
+      ${line(T.repeat_rep.raw.slice(rrIdx - 10, rrIdx + 14), { vline: 10, extra: [{ vals: T.repeat_rep.dedup.slice(rrIdx - 10, rrIdx + 14), color: "#0e6b5b" }] })}
+      <p>${esc(T.repeat_rep.signal)} in Randstad: weeks around the repeat visits. Raw mentions (black) against accounts counted once per 4 weeks (green). Alerts during the 8 weeks:</p>${counts(T.repeat_rep)}</div>
+    <div class="card trap"><h3>Winterkrans sells every December</h3>
+      ${line(seas, { vline: T.seasonal.history.length })}
+      <p>All mentions, three years; the line marks the held-out year. A seasonal baseline expects the peak. Alerts on seasonal-peak weeks (Winterkrans and the summer product Zomerfris):</p>${counts(T.seasonal)}</div>`;
+})();
+
+// ---------------------------------------------------------------- example note
+(() => {
+  const ex = R.example, x = M.extraction;
+  if (!ex) { document.getElementById("example").innerHTML = `<div class="card empty">No example note in this run.</div>`; return; }
+  let html = "", pos = 0;
+  ex.matches.forEach((m, i) => {
+    html += esc(ex.text.slice(pos, m.start)) + `<mark>${esc(ex.text.slice(m.start, m.end))}<sup>${i + 1}</sup></mark>`;
+    pos = m.end;
+  });
+  html += esc(ex.text.slice(pos));
+  const rows = ex.matches.map((m, i) => `<tr><td class="mono">${i + 1}</td><td class="mono">${esc(m.surface)}</td><td>${esc(m.label)}<span class="ci">${m.kind}</span></td><td class="num">${m.score.toFixed(2)}</td></tr>`).join("");
+  document.getElementById("example").innerHTML = `
+    <div><div class="small" style="margin-bottom:8px">${esc(ex.region)}, ${esc(ex.week)}, rep ${esc(ex.rep)}</div><div class="card note">${html}</div></div>
+    <div><div class="small" style="margin-bottom:8px">Events written for ${esc(ex.account)}</div>
+      <div class="card"><table><tr><th>#</th><th>Heard as</th><th>Signal</th><th class="num">Match</th></tr>${rows}</table></div>
+      <p class="small" style="margin-top:10px">Match 1.00 is an exact alias or objection phrase. Lower scores come from edit distance on the text or on a sound key (c/k, v/w, ph/f, ei/ai fold together). Below ${M.tau.toFixed(2)}, or too close to a second candidate, it abstains.</p></div>`;
+  const L = { en: "English", nl: "Dutch", de: "German", fr: "French" };
+  document.getElementById("f1").innerHTML = `Extraction on ${x.all.notes.toLocaleString()} held-out notes: F1 ${x.all.f1.toFixed(3)} (precision ${x.all.precision.toFixed(3)}, recall ${x.all.recall.toFixed(3)}). By language: ` +
+    ["en", "nl", "de", "fr"].map(l => `${L[l]} ${x[l].f1.toFixed(3)}`).join(", ") + `. Objections are the weakest (F1 ${x["kind:objection"].f1.toFixed(3)}): paraphrases outside the phrase table are missed.`;
+})();
+
+// ---------------------------------------------------------------- weekly alerts
+const W = R.weeks;
+const kindOf = a => (R.events.find(e => e.id === a.planted) || {}).kind;
+const planted = (w, k) => w.engine.filter(a => a.planted && (!k || kindOf(a) === k)).length;
+const argmax = f => W.reduce((b, w, i) => (f(w) > f(W[b]) ? i : b), 0);
+const JUMP = [
+  [R.traps.headcount.week, "headcount week"],
+  [W[argmax(w => planted(w) + 3 * (planted(w, "entry") > 0) - (w.engine.length - planted(w)))].label, "competitor week"],
+  [W[argmax(w => planted(w, "surge") * 10 + Math.max(0, ...w.engine.filter(a => kindOf(a) === "surge").map(a => a.ratio)))].label, "demand surge"],
+];
+let cur = W.findIndex(w => w.label === JUMP[1][0]);
+function drawStrip() {
+  const mxw = Math.max(...W.map(w => w.wow.n)), mxe = Math.max(1, ...W.map(w => w.engine.length));
+  const bar = (v, mx, i, cls) => `<div class="b ${v ? "" : "zero"} ${i === cur ? "sel" : ""}" data-i="${i}" title="${W[i].label}: ${v}" style="height:${Math.max(4, 100 * v / mx)}%"></div>`;
+  document.getElementById("strip").innerHTML = `
+    <div class="strip-lab"><span>Week-over-week alerts per week (grey)</span><span>max ${mxw}</span></div>
+    <div class="strip-row">${W.map((w, i) => bar(w.wow.n, mxw, i)).join("")}</div>
+    <div class="strip-lab" style="margin-top:10px"><span>This engine's alerts per week (green)</span><span>max ${mxe}</span></div>
+    <div class="strip-row eng">${W.map((w, i) => bar(w.engine.length, mxe, i)).join("")}</div>
+    <div class="strip-lab"><span>${W[0].label}</span><span>click a week</span><span>${W[W.length - 1].label}</span></div>`;
+  document.querySelectorAll(".strip .b").forEach(b => b.onclick = () => { cur = +b.dataset.i; render(); });
+}
+function render() {
+  drawStrip();
+  const w = W[cur];
+  const jump = JUMP;
+  document.getElementById("weekbar").innerHTML = `
+    <button class="btn" id="prev" aria-label="Previous week">&#8249;</button>
+    <select id="wsel">${W.map((x, i) => `<option value="${i}" ${i === cur ? "selected" : ""}>${x.label}</option>`).join("")}</select>
+    <button class="btn" id="next" aria-label="Next week">&#8250;</button>
+    <span class="small" style="margin-left:8px">Jump to:</span>
+    ${jump.map(([l, t]) => `<button class="btn ${W[cur].label === l ? "primary" : ""}" data-l="${l}">${t}</button>`).join("")}`;
+  document.getElementById("prev").onclick = () => { cur = Math.max(0, cur - 1); render(); };
+  document.getElementById("next").onclick = () => { cur = Math.min(W.length - 1, cur + 1); render(); };
+  document.getElementById("wsel").onchange = e => { cur = +e.target.value; render(); };
+  document.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { cur = W.findIndex(x => x.label === b.dataset.l); render(); });
+
+  const nv = w.wow;
+  const why = i => i.planted ? `<span class="tag planted">planted</span>` : i.trap ? `<span class="why">trap: ${i.trap.replace("_", " ")}</span>` : `<span class="why">no planted event</span>`;
+  document.getElementById("naive").innerHTML = `<div class="card naive">
+    <h3>Week-over-week rule</h3>
+    <div class="small">ratio 1.5 or more, at least 3 mentions</div>
+    <div style="font-size:28px;font-weight:600;color:var(--ink);margin-top:8px">${nv.n} <span style="font-size:14px;font-weight:400;color:var(--muted)">alerts, ${nv.false} with no planted event</span></div>
+    <ul>${nv.top.map(i => `<li><span>${esc(i.label)}, ${esc(i.region_name)}<br><span class="why">${i.prev} → ${i.y} mentions</span></span>${why(i)}</li>`).join("") || `<li class="why">No alerts this week.</li>`}</ul>
+    ${nv.n > nv.top.length ? `<div class="small" style="margin-top:6px">and ${nv.n - nv.top.length} more</div>` : ""}
+    <div class="small" style="margin-top:12px">A z-score rule raises ${w.z.n} (${w.z.false} with no planted event).</div></div>`;
+
+  const eng = w.engine;
+  const card = a => `<div class="card alert">
+    <div class="alert-head"><span class="t">${esc(a.label)} in ${esc(a.region_name)}</span>
+      ${a.planted ? `<span class="tag planted">planted ${KIND[(R.events.find(e => e.id === a.planted) || {}).kind] || "event"}</span>` : `<span class="tag">not planted: false alert</span>`}</div>
+    <div class="small">${a.kind} · ${esc(w.label)}</div>
+    <div class="alert-body">
+      <div>${spark(a.series)}
+        <div class="legend"><span><i></i>accounts</span><span><i class="d"></i>expected</span><span><i class="band"></i>95% range</span></div>
+        <div class="facts" style="margin-top:8px">
+          <div><span>Accounts this week</span><span>${a.y}</span></div>
+          <div><span>Expected</span><span>${a.mu}</span></div>
+          <div><span>Ratio</span><span>${a.ratio}x</span></div>
+          <div><span>q-value (FDR)</span><span>${fq(a.q)}</span></div>
+          <div><span>Baseline</span><span>${a.method === "glm" ? "own series" : a.method === "pooled" ? "pooled across regions" : "flat"}</span></div>
+        </div></div>
+      <div>${a.notes.map(n => `<p class="quote">${esc(n.pre)}<mark>${esc(n.hit)}</mark>${esc(n.post)}<span class="who">${esc(n.account)}, rep ${esc(n.rep)}</span></p>`).join("") || `<p class="small">No excerpt.</p>`}</div>
+    </div></div>`;
+  document.getElementById("engine").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">
+      <h3 style="margin:0">This engine</h3><span class="small">${eng.length} alert${eng.length === 1 ? "" : "s"}, ranked by q-value</span></div>` +
+    (eng.length ? eng.map(card).join("") : `<div class="card empty">No alerts this week. Nothing rose above what exposure, season and overdispersion explain.</div>`);
+}
+render();
+
+// ---------------------------------------------------------------- results
+(() => {
+  const S = M.settings;
+  const rows = [
+    ["engine", "This engine", S.engine, true],
+    ["wow_default", "Week-over-week", S.wow_default],
+    ["z_default", "z-score", S.z_default],
+    ["wow_matched", "Week-over-week, tuned to the budget", S.wow_matched],
+    ["z_matched", "z-score, tuned to the budget", S.z_matched],
+  ];
+  const ci = (a, b, f) => `<span class="ci">${f(a)} to ${f(b)}</span>`;
+  document.getElementById("mtable").innerHTML = `<tr><th>Method</th><th class="num">Events caught</th><th class="num">False alerts / 1,000</th><th class="num">Precision</th><th class="num">Median delay</th><th class="num">Trap alerts</th></tr>` +
+    rows.map(([k, name, set, us]) => {
+      const m = ME[k];
+      if (!m) return `<tr><td>${name}</td><td colspan="5" class="small">No setting stays within the budget</td></tr>`;
+      return `<tr class="${us ? "us" : ""}"><td><b style="font-weight:${us ? 600 : 500};color:var(--ink)">${name}</b><span class="ci">${esc(set)}</span></td>
+        <td class="num">${m.detected} of ${m.events} (${pc(m.pod)})${ci(m.pod_ci[0], m.pod_ci[1], x => pc(x))}</td>
+        <td class="num">${m.fa_per_1000.toFixed(2)}${ci(m.fa_ci[0], m.fa_ci[1], x => x.toFixed(1))}</td>
+        <td class="num">${pc(m.precision)}${ci(m.precision_ci[0], m.precision_ci[1], x => pc(x))}</td>
+        <td class="num">${m.median_delay ?? "–"} wk</td><td class="num">${m.trap_total}</td></tr>`;
+    }).join("");
+  const d = M.pod_difference, o = M.org;
+  document.getElementById("results-sub").innerHTML = `${o.series} series (44 signals in 4 regions), ${o.eval_weeks} held-out weeks, ${o.events} planted events and ${o.notes.toLocaleString()} notes. This table is one of the four held-out orgs (the one shown above). Settings were chosen on three separate development orgs; the baselines' "tuned" rows were tuned on this test year itself, which favours them. Engine minus the best tuned baseline: ${pc(d.z_matched.diff)} more events caught (paired bootstrap 95% CI ${pc(d.z_matched.ci[0])} to ${pc(d.z_matched.ci[1])}).`;
+  const bk = ME.engine.surge_by_k, bz = ME.z_matched ? ME.z_matched.surge_by_k : {};
+  document.getElementById("byk").innerHTML = `<table><tr><th>k (SD)</th>${Object.keys(bk).map(k => `<th class="num">${k}</th>`).join("")}</tr>
+    <tr><td>This engine</td>${Object.values(bk).map(v => `<td class="num"><b style="color:var(--ink);font-weight:600">${v[0]}</b>/${v[1]}</td>`).join("")}</tr>
+    <tr><td>z-score, tuned</td>${Object.keys(bk).map(k => `<td class="num">${(bz[k] || [0])[0]}/${(bz[k] || [0, 0])[1]}</td>`).join("")}</tr></table>`;
+  const sus = R.events.filter(e => e.kind !== "surge").map(e => {
+    const d = R.detected.find(x => x.id === e.id);
+    return `<tr><td>${esc(e.label)}<span class="ci">${KIND[e.kind]}, ${esc(e.region_name)}</span></td><td class="num">${esc(e.start)}</td><td class="num">${d ? `${esc(d.found)}<span class="ci">${d.delay} wk later</span>` : `<span class="small">missed</span>`}</td></tr>`;
+  }).join("");
+  document.getElementById("sustained").innerHTML = `<table><tr><th>Event</th><th class="num">Starts</th><th class="num">First alert</th></tr>${sus}</table>`;
+})();
+
+// ---------------------------------------------------------------- ablations and misses
+(() => {
+  const e = ME.engine;
+  const rows = [["Full engine", { detected: e.detected, events: e.events, fa_per_1000: e.fa_per_1000, trap_total: e.trap_total }, true],
+    ...Object.entries(M.ablations).map(([k, v]) => [k, v])];
+  document.getElementById("ablate").innerHTML = `<tr><th>Variant</th><th class="num">Caught</th><th class="num">False / 1,000</th><th class="num">Trap alerts</th></tr>` +
+    rows.map(([k, v, us]) => `<tr class="${us ? "us" : ""}"><td>${esc(k[0].toUpperCase() + k.slice(1))}</td><td class="num">${v.detected}/${v.events}</td><td class="num">${v.fa_per_1000.toFixed(2)}</td><td class="num">${v.trap_total}</td></tr>`).join("");
+  document.getElementById("misses").innerHTML = `<tr><th>Missed event</th><th class="num">Size</th><th class="num">Best week</th></tr>` +
+    R.misses.map(m => `<tr><td>${esc(m.label)}, ${esc(m.region_name)}<span class="ci">${KIND[m.kind]} from ${esc(m.start)}</span></td>
+      <td class="num">${m.k ? `k = ${m.k}<span class="ci">+${m.extra} over ${m.duration} wk</span>` : "ramp"}</td>
+      <td class="num">${m.y} vs ${m.mu}<span class="ci">q = ${m.best_q >= 1 ? "1" : m.best_q.toFixed(2)}</span></td></tr>`).join("");
+  const ab = M.ablations, nc = M.null_calibration;
+  document.getElementById("limits").innerHTML = [
+    `Synthetic data. The org, the notes and the speech-to-text noise are mine, so extraction F1 (${M.extraction.all.f1.toFixed(3)}) is optimistic; real dictated notes will be messier. The count model and the planted surges follow the published Noufaily et al. design.`,
+    `Small surges are hard: surges of 2 to 5 SD spread over several weeks are mostly missed (${Object.entries(e.surge_by_k).filter(([k]) => +k <= 5).reduce((s, [, v]) => s + v[0], 0)} of ${Object.entries(e.surge_by_k).filter(([k]) => +k <= 5).reduce((s, [, v]) => s + v[1], 0)} caught). Testing 176 series a week has a price.`,
+    `Dedupe costs a little power (${ab["no dedupe (raw mentions)"].detected} caught without it) in exchange for robustness to one verbose rep; the exposure offset is what removes the headcount trap (${ab["no exposure offset"].trap_total} trap alerts without it).`,
+    `p-values are checked, not assumed: on weeks with no planted event, p ≤ 0.001 happens ${(100 * nc["0.001"]).toFixed(2)}% of the time (0.10% would be exact). Heavy-tailed weeks in overdispersed series are the main source of false alerts.`,
+    `One synthetic org can mislead: the same pipeline on ${M.replicates.length} independent test orgs caught ${pc(M.replicates_pooled.engine_pod[0])} of ${M.replicates_pooled.events} planted events (95% CI ${pc(M.replicates_pooled.engine_pod[1])} to ${pc(M.replicates_pooled.engine_pod[2])}) at ${M.replicates_pooled.engine_fa.toFixed(2)} false alerts per 1,000 on average.`,
+    `Needs about two years of notes for seasonal baselines. With less history, drop the seasonal terms and rely on the pooled baseline.`,
+  ].map(x => `<li>${x}</li>`).join("");
+})();
+</script>
+</body>
+</html>
